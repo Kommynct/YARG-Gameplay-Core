@@ -119,6 +119,37 @@ public class RockMeterTests : EngineTester
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ActualFailureThresholdUsesSeparateNoFailEventAndResets(bool noFail)
+    {
+        var manager = new EngineManager();
+        var preset = new RockMeterPreset("Test") { StartingHappiness = 0.01f };
+        var (engine, _) = CreateDrumSetup(manager, preset, FourLaneDrumPad.RedDrum);
+        var ordinaryFailures = 0;
+        var noFailThresholds = 0;
+        manager.OnPlayerFailed += _ => ordinaryFailures++;
+        manager.OnNoFailThresholdReached += _ => noFailThresholds++;
+
+        manager.InitializeHappiness(noFail);
+        Assert.That(noFailThresholds, Is.Zero);
+        engine.Update(PAST_CHORD_TIME);
+        Assert.That(noFail ? noFailThresholds : ordinaryFailures, Is.EqualTo(1));
+        Assert.That(noFail ? ordinaryFailures : noFailThresholds, Is.Zero);
+
+        if (noFail)
+        {
+            manager.NoFailChanged(false);
+            manager.NoFailChanged(true);
+            Assert.That(noFailThresholds, Is.EqualTo(1));
+
+            engine.Reset();
+            manager.InitializeHappiness(true);
+            engine.Update(PAST_CHORD_TIME);
+            Assert.That(noFailThresholds, Is.EqualTo(2));
+        }
+    }
+
     private static FourLaneDrumPad[] GetDrumPads(int chordSize)
     {
         return chordSize switch
@@ -142,6 +173,10 @@ public class RockMeterTests : EngineTester
 
     private static (YargDrumsEngine Engine, EngineManager.EngineContainer Container) CreateDrumSetup(
         params FourLaneDrumPad[] pads)
+        => CreateDrumSetup(new EngineManager(), RockMeterPreset.Normal, pads);
+
+    private static (YargDrumsEngine Engine, EngineManager.EngineContainer Container) CreateDrumSetup(
+        EngineManager manager, RockMeterPreset preset, params FourLaneDrumPad[] pads)
     {
         var parent = new DrumNote(pads[0], DrumNoteType.Neutral, DrumNoteFlags.None,
             NoteFlags.None, CHORD_TIME, 480);
@@ -165,9 +200,8 @@ public class RockMeterTests : EngineTester
             true);
         var engine = new YargDrumsEngine(notes, syncTrack, engineParams, false, false);
 
-        var manager = new EngineManager();
         var chart = new SongChart(480);
-        var container = manager.Register(engine, notes, chart, RockMeterPreset.Normal);
+        var container = manager.Register(engine, notes, chart, preset);
         manager.InitializeHappiness(false);
 
         return (engine, container);

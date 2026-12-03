@@ -85,6 +85,7 @@ namespace YARG.Core.Engine
         public delegate void HappinessUnderThreshold();
 
         public event PlayerFailed? OnPlayerFailed;
+        public event PlayerFailed? OnNoFailThresholdReached;
         public event PlayerRevived? OnPlayerRevived;
         public event SongFailed? OnSongFailed;
         public event HappinessOverThreshold? OnHappinessOverThreshold;
@@ -143,11 +144,24 @@ namespace YARG.Core.Engine
                 }
             }
 
-            if (!_noFail)
+            if (!_noFail || OnNoFailThresholdReached != null)
             {
                 foreach (var engine in Engines)
                 {
-                    if (engine.Happiness <= HAPPINESS_FAIL_THRESHOLD)
+                    if (!(engine.Happiness <= HAPPINESS_FAIL_THRESHOLD))
+                    {
+                        continue;
+                    }
+
+                    if (_noFail)
+                    {
+                        if (!engine.NoFailThresholdReported)
+                        {
+                            engine.NoFailThresholdReported = true;
+                            OnNoFailThresholdReached?.Invoke(engine.EngineId);
+                        }
+                    }
+                    else
                     {
                         _playerFailed = true;
                         OnPlayerFailed?.Invoke(engine.EngineId);
@@ -217,6 +231,7 @@ namespace YARG.Core.Engine
             public         float Happiness { get; protected set; } = 0.0f;
             protected      bool  NearFail         = false;
             protected      bool  ThisPlayerFailed = false;
+            internal bool NoFailThresholdReported;
 
             private bool _noFail;
 
@@ -245,6 +260,7 @@ namespace YARG.Core.Engine
             public void ResetHappiness()
             {
                 ThisPlayerFailed = false;
+                NoFailThresholdReported = false;
                 Happiness = RockMeterPreset.StartingHappiness;
             }
 

@@ -243,8 +243,9 @@ public class RockMeterTests : EngineTester
     private static (YargFiveFretGuitarEngine Engine, EngineManager.EngineContainer Container) CreateGuitarSetup(
         double sustainLength, params FiveFretGuitarFret[] frets)
     {
+        uint tick = sustainLength == 0 ? 480u : 960u;
         var parent = new GuitarNote(frets[0], GuitarNoteType.Strum, GuitarNoteFlags.None,
-            NoteFlags.None, CHORD_TIME, sustainLength, 960, (uint) (sustainLength * 960));
+            NoteFlags.None, CHORD_TIME, sustainLength, tick, (uint) (sustainLength * 960));
         for (int i = 1; i < frets.Length; i++)
         {
             parent.AddChildNote(new GuitarNote(frets[i], GuitarNoteType.Strum, GuitarNoteFlags.None,

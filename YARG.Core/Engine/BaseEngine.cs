@@ -626,6 +626,9 @@ namespace YARG.Core.Engine
 
         public abstract (double FrontEnd, double BackEnd) CalculateHitWindow();
 
+        public abstract double LastPlayableTime { get; }
+        public abstract bool HasResolvedChart { get; }
+
         public virtual void SetSpeed(double speed)
         {
             BaseParameters.SongSpeed = speed;

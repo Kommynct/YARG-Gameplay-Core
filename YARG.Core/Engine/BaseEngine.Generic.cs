@@ -59,6 +59,49 @@ namespace YARG.Core.Engine
 
         public override int NoteCount => Notes.Count;
 
+        private double? _lastPlayableTime;
+
+        public sealed override double LastPlayableTime => _lastPlayableTime ??= CalculateLastPlayableTime();
+        public override bool HasResolvedChart => NoteIndex >= Notes.Count && ActiveSustains.Count == 0 && !IsCodaActive;
+
+        public override void SetSpeed(double speed)
+        {
+            base.SetSpeed(speed);
+            _lastPlayableTime = null;
+        }
+
+        protected virtual double GetLastJudgementTime(TNoteType note)
+        {
+            var window = EngineParameters.HitWindow;
+            return note.Time + window.GetBackEnd(window.CalculateHitWindow(GetAverageNoteDistance(note)));
+        }
+
+        private double CalculateLastPlayableTime()
+        {
+            double time = double.NegativeInfinity;
+            foreach (var coda in Codas)
+            {
+                time = Math.Max(time, coda.EndTime);
+            }
+
+            // Find the longest tail independently of note order. A chord child or a
+            // previous note can sustain beyond the chart's last note onset.
+            foreach (var parent in Notes)
+            {
+                foreach (var note in parent.AllNotes)
+                {
+                    time = Math.Max(time, note.TimeEnd);
+                }
+            }
+
+            foreach (var note in Notes)
+            {
+                time = Math.Max(time, GetLastJudgementTime(note));
+            }
+
+            return time;
+        }
+
         protected BaseEngine(InstrumentDifficulty<TNoteType> chart, SyncTrack syncTrack,
             TEngineParams engineParameters, bool isChordSeparate, bool isBot)
             : base(syncTrack, isChordSeparate, isBot)
@@ -92,6 +135,7 @@ namespace YARG.Core.Engine
         {
             Chart = chart;
             Notes = chart.Notes;
+            _lastPlayableTime = null;
 
             Solos = Solos.Splice(GetSoloSections(), CurrentTick);
             Codas = Codas.Splice(GetCodaSections(), CurrentTick);

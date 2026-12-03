@@ -69,6 +69,13 @@ namespace YARG.Core.Engine.Vocals
             }
         }
 
+        protected override double GetLastJudgementTime(VocalNote phrase)
+        {
+            // Vocal phrases (including percussion) resolve once the engine moves
+            // beyond the final phrase tick, rather than at a late note hit window.
+            return SyncTrack.TickToTime(phrase.TickEnd + 1);
+        }
+
         public override void Reset(bool keepCurrentButtons = false)
         {
             HasSang = false;

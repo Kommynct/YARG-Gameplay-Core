@@ -119,6 +119,33 @@ public class RockMeterTests : EngineTester
         }
     }
 
+    [Test]
+    public void LastNoteResolvesAfterItsLateWindow()
+    {
+        var (engine, _) = CreateGuitarSetup(FiveFretGuitarFret.Green);
+
+        Assert.That(engine.LastPlayableTime, Is.EqualTo(CHORD_TIME + 0.05).Within(1e-9));
+        engine.Update(engine.LastPlayableTime - 0.001);
+        Assert.That(engine.HasResolvedChart, Is.False);
+        engine.Update(engine.LastPlayableTime + 0.001);
+        Assert.That(engine.HasResolvedChart, Is.True);
+        Assert.That(engine.BaseStats.NotesHit, Is.Zero);
+        Assert.That(engine.NoteIndex, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void LongSustainOutlastsLastNoteWindow()
+    {
+        var (engine, _) = CreateSustainSetup();
+        HitGuitarChord(engine, CHORD_TIME, GuitarAction.GreenFret);
+        engine.Update(CHORD_TIME + 0.2);
+
+        Assert.That(engine.LastPlayableTime, Is.EqualTo(CHORD_TIME + 2).Within(1e-9));
+        Assert.That(engine.HasResolvedChart, Is.False);
+        engine.Update(engine.LastPlayableTime + 0.001);
+        Assert.That(engine.HasResolvedChart, Is.True);
+    }
+
     private static FourLaneDrumPad[] GetDrumPads(int chordSize)
     {
         return chordSize switch
@@ -174,10 +201,16 @@ public class RockMeterTests : EngineTester
     }
 
     private static (YargFiveFretGuitarEngine Engine, EngineManager.EngineContainer Container) CreateGuitarSetup(
-        params FiveFretGuitarFret[] frets)
+        params FiveFretGuitarFret[] frets) => CreateGuitarSetup(0, frets);
+
+    private static (YargFiveFretGuitarEngine Engine, EngineManager.EngineContainer Container) CreateSustainSetup()
+        => CreateGuitarSetup(2, FiveFretGuitarFret.Green);
+
+    private static (YargFiveFretGuitarEngine Engine, EngineManager.EngineContainer Container) CreateGuitarSetup(
+        double sustainLength, params FiveFretGuitarFret[] frets)
     {
         var parent = new GuitarNote(frets[0], GuitarNoteType.Strum, GuitarNoteFlags.None,
-            NoteFlags.None, CHORD_TIME, 0, 480, 0);
+            NoteFlags.None, CHORD_TIME, sustainLength, 960, (uint) (sustainLength * 960));
         for (int i = 1; i < frets.Length; i++)
         {
             parent.AddChildNote(new GuitarNote(frets[i], GuitarNoteType.Strum, GuitarNoteFlags.None,

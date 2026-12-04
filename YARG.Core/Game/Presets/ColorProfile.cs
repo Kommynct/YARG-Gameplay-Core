@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.IO;
 using Newtonsoft.Json;
+using YARG.Core.Extensions;
 using YARG.Core.Game.Settings;
 using YARG.Core.Utility;
 
@@ -8,7 +9,7 @@ namespace YARG.Core.Game
 {
     public partial class ColorProfile : BasePreset, IBinarySerializable
     {
-        private const int COLOR_PROFILE_VERSION = 3;
+        private const int COLOR_PROFILE_VERSION = 4;
 
         /// <summary>
         /// Interface that has methods that allows for generic fret color retrieval.
@@ -71,6 +72,8 @@ namespace YARG.Core.Game
             FiveLaneDrums.Serialize(writer);
             ProKeys.Serialize(writer);
             Vocals.Serialize(writer);
+
+            if (Version >= 4) writer.Write(FiveFretGuitar.RingFlameColor);
         }
 
         public void Deserialize(BinaryReader reader, int version = 0)
@@ -88,6 +91,8 @@ namespace YARG.Core.Game
             {
                 Vocals.Deserialize(reader, version);
             }
+
+            if (version >= 4) FiveFretGuitar.RingFlameColor = reader.ReadColor();
         }
     }
 }

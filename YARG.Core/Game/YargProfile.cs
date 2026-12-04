@@ -94,6 +94,11 @@ namespace YARG.Core.Game
         public string VenueInstrument;
 
         public Guid ThemePreset;
+
+        // Client-defined five-fret appearance selections keyed by instrument and component.
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public Dictionary<string, Guid> GuitarThemeSelections;
+
         public Guid ColorProfile;
         public Guid CameraPreset;
         public Guid HighwayPreset;

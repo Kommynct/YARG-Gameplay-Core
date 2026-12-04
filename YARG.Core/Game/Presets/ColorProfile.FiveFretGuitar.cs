@@ -27,6 +27,8 @@ namespace YARG.Core.Game
 
             #region Frets
 
+            public Color RingFlameColor = Color.FromArgb(255, 116, 24);
+
             public Color OpenFret   = DefaultPurple;
             public Color GreenFret  = DefaultGreen;
             public Color RedFret    = DefaultRed;

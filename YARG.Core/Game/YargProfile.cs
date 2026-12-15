@@ -18,7 +18,7 @@ namespace YARG.Core.Game
         /// The current version for profile serialization.
         /// Increment this when adding new fields to the profile that may affect deserialization.
         /// </summary>
-        private const int PROFILE_VERSION = 10;
+        internal const int PROFILE_VERSION = 12;
 
         public int Version;
 
@@ -32,10 +32,29 @@ namespace YARG.Core.Game
 
         public GameMode GameMode;
 
+        public PartyVocalsChartPreference PartyVocalsChartPreference;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public VocalBindingOrigin? VocalBindingOrigin { get; internal set; }
+
+        [JsonIgnore]
+        internal Instrument? LegacyVocalInstrument { get; set; }
+
+        [JsonIgnore]
+        internal bool HasUnifiedVocalInstrument => GameMode == GameMode.Vocals &&
+            CurrentInstrument == Instrument.PartyVocals && VocalBindingOrigin.HasValue;
+
         public float NoteSpeed;
         public float HighwayLength;
 
         public bool LeftyFlip;
+
+        /// <summary>
+        /// Whether this profile's menu inputs can drive the main menus. When false, the player
+        /// can still use their own overshell, but their input never reaches the other menus.
+        /// </summary>
+        public bool CanControlMenus;
+        public bool CanControlOvershell;
 
         public bool RangeEnabled;
 
@@ -63,7 +82,7 @@ namespace YARG.Core.Game
             set => InputCalibrationMilliseconds = (long) (value * 1000);
         }
 
-        public bool HasValidInstrument => GameMode.PossibleInstruments().Contains(CurrentInstrument);
+        public bool HasValidInstrument => HasUnifiedVocalInstrument || GameMode.PossibleInstruments().Contains(CurrentInstrument);
 
         public Guid EnginePreset;
 
@@ -201,6 +220,8 @@ namespace YARG.Core.Game
             NoteSpeed = 6;
             HighwayLength = 1;
             LeftyFlip = false;
+            CanControlMenus = true;
+            CanControlOvershell = true;
             RangeEnabled = true;
             FourLaneDrumsHighwayOrderingLength = 4;
             FourLaneDrumsHighwayOrdering = DEFAULT_FOUR_LANE_ORDERING;
@@ -229,7 +250,9 @@ namespace YARG.Core.Game
             Id = id;
         }
 
-        public YargProfile(ref FixedArrayStream stream)
+        public YargProfile(ref FixedArrayStream stream) : this(ref stream, 0) { }
+
+        internal YargProfile(ref FixedArrayStream stream, int replayVersion)
         {
             Version = stream.Read<int>(Endianness.Little);
 
@@ -362,11 +385,36 @@ namespace YARG.Core.Game
                 RockMeterPreset = stream.ReadGuid();
             }
 
-            if (Version >= 10)
+            // Development replay formats 20 and 21 used a single chart-preference byte for
+            // profile v10. Upstream replay format 19 used the same profile version for venue strings.
+            bool hasLegacyChartPreference = Version == 10 && replayVersion is 20 or 21;
+            if (Version >= 10 && !hasLegacyChartPreference)
             {
                 VenueCharacter = stream.ReadString();
                 VenueInstrument = stream.ReadString();
             }
+
+            CanControlMenus = Version < 11 || stream.ReadBoolean();
+            if (Version >= 12 || hasLegacyChartPreference)
+            {
+                PartyVocalsChartPreference = (PartyVocalsChartPreference) stream.ReadByte();
+            }
+        }
+
+        public YargProfile CloneForPlayback()
+        {
+            var copy = (YargProfile) MemberwiseClone();
+            copy.FourLaneDrumsHighwayOrdering = FourLaneDrumsHighwayOrdering == null
+                ? null! : (DrumsHighwayItem[]) FourLaneDrumsHighwayOrdering.Clone();
+            copy.ProDrumsHighwayOrdering = ProDrumsHighwayOrdering == null
+                ? null! : (DrumsHighwayItem[]) ProDrumsHighwayOrdering.Clone();
+            copy.FiveLaneDrumsHighwayOrdering = FiveLaneDrumsHighwayOrdering == null
+                ? null! : (DrumsHighwayItem[]) FiveLaneDrumsHighwayOrdering.Clone();
+            if (CustomInstruments != null)
+            {
+                copy.CustomInstruments = new Dictionary<string, string>(CustomInstruments, CustomInstruments.Comparer);
+            }
+            return copy;
         }
 
         public void AddSingleModifier(Modifier modifier)
@@ -506,6 +554,7 @@ namespace YARG.Core.Game
                             $"track with notes of {typeof(TNote)}!");
                     }
                 case GameMode.Vocals:
+                case GameMode.PartyVocals:
                             throw new InvalidOperationException("For vocals, use ApplyVocalModifiers instead!");
                         }
         }
@@ -533,6 +582,13 @@ namespace YARG.Core.Game
             ValidatePreferredInstrument();
         }
 
+        [OnDeserializing]
+        private void ResetVocalOriginBeforeJsonLoad(StreamingContext context)
+        {
+            VocalBindingOrigin = null;
+            LegacyVocalInstrument = null;
+        }
+
         [OnDeserialized]
         public void ValidateJsonDeserialization(StreamingContext context)
         {
@@ -540,6 +596,7 @@ namespace YARG.Core.Game
             // re-resolved against each song's part count in difficulty select.
             _harmonyIndex = _harmonyIndexFallback;
 
+            VocalProfileMigration.CaptureLegacyOrigin(this);
             ValidatePreferredInstrument();
 
             // The saved modifier selection is the serialized source of truth;
@@ -549,6 +606,9 @@ namespace YARG.Core.Game
 
         private void ValidatePreferredInstrument()
         {
+            if (HasUnifiedVocalInstrument && PreferredInstrument == Instrument.PartyVocals)
+                return;
+
             if (!GameMode.PossibleInstruments().Contains(PreferredInstrument))
             {
                 PreferredInstrument = HasValidInstrument ? CurrentInstrument : GameMode.PossibleInstruments()[0];
@@ -620,6 +680,8 @@ namespace YARG.Core.Game
 
             writer.Write(VenueCharacter ?? string.Empty);
             writer.Write(VenueInstrument ?? string.Empty);
+            writer.Write(CanControlMenus);
+            writer.Write((byte) PartyVocalsChartPreference);
         }
 
         private static DrumsHighwayItem[] DEFAULT_FOUR_LANE_ORDERING = new DrumsHighwayItem[] {

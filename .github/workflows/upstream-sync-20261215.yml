@@ -1,0 +1,54 @@
+name: Stage upstream core synchronization
+on:
+  push:
+    branches: [sync/20261215-driver]
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Merge pinned upstream into each original branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          upstream=0ddc66675b13b7abe514ab0e8c966407390d971f
+          git fetch --no-tags https://github.com/YARC-Official/YARG.Core.git "$upstream"
+          failed=0
+          while read -r branch expected; do
+            echo "::group::$branch"
+            actual=$(git rev-parse "origin/$branch")
+            if [[ "$actual" != "$expected" ]]; then
+              echo "::error::$branch moved: $actual (expected $expected)"
+              failed=1
+              echo "::endgroup::"
+              continue
+            fi
+            git switch --detach "$expected"
+            if git merge --no-ff --no-edit "$upstream"; then
+              git merge-base --is-ancestor "$expected" HEAD
+              git merge-base --is-ancestor "$upstream" HEAD
+              git diff --check "$expected" HEAD
+              git push origin "HEAD:refs/heads/sync/20261215/$branch"
+              echo "$branch $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::Merge conflicts in $branch"
+              git status --short
+              git diff --name-only --diff-filter=U
+              git merge --abort
+              failed=1
+            fi
+            echo "::endgroup::"
+          done <<'BRANCHES'
+          combined 4e51839481d30ec364b62c01e153c863b4a2a103
+          feature/early-song-completion 0dec0dcaa7f10c8085f0109dde317ae2d1d8f4f0
+          feature/guitar-note-themes 4e51839481d30ec364b62c01e153c863b4a2a103
+          feature/nofail-meter-notification 1a14fe0eb9a17a6650252529b4b7dba2daf4262e
+          BRANCHES
+          exit "$failed"

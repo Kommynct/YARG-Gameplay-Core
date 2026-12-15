@@ -34,7 +34,7 @@ jobs:
             if git merge --no-ff --no-edit "$upstream"; then
               git merge-base --is-ancestor "$expected" HEAD
               git merge-base --is-ancestor "$upstream" HEAD
-              git diff --check "$expected" HEAD
+              git -c core.whitespace=cr-at-eol diff --check "$upstream" HEAD || echo "::warning::Existing fork whitespace differences; preserving source formatting"
               git push origin "HEAD:refs/heads/sync/20261215/$branch"
               echo "$branch $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
             else

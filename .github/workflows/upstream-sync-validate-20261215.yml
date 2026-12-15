@@ -1,0 +1,30 @@
+name: Validate staged Core merges
+on:
+  push:
+    branches: [sync/20261215-validation]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: combined-and-guitar-themes
+            sha: a340579c83d37030ed23468825ddcaa583196742
+          - name: early-completion
+            sha: cbf62f06a6f9ed88099a1cd1ed29a0b1d1fb625e
+          - name: nofail
+            sha: c9367f4684f98f26c07686bf5389aeddf3b11315
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.sha }}
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore YARG.Core.sln
+      - run: dotnet test YARG.Core.sln --configuration Debug --no-restore

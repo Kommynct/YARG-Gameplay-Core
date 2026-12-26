@@ -483,7 +483,7 @@ namespace YARG.Core.UnitTests.Parsing
 
             // Whether or not certain note flags can be placed
             // 5/6-fret guitar
-            bool canForceStrum = gameMode is not GameMode.Drums or GameMode.ProGuitar;
+            bool canForceStrum = gameMode is not GameMode.Drums;
             bool canForceHopo = gameMode is not GameMode.Drums;
             bool canTap = gameMode is GameMode.Guitar or GameMode.GHLGuitar && difficulty == Difficulty.Expert; // Tap marker is all-difficulty
             // Drums

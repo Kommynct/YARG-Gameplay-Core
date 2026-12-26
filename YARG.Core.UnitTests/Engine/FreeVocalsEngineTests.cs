@@ -38,7 +38,7 @@ public sealed class FreeVocalsEngineTests
         ?? throw new InvalidOperationException("Could not find PitchSang property");
 
     private static readonly PropertyInfo CurrentTimeProperty =
-        typeof(YargFreeVocalsEngine).BaseType.BaseType.GetProperty("CurrentTime",
+        typeof(YargFreeVocalsEngine).BaseType?.BaseType?.GetProperty("CurrentTime",
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
         ?? throw new InvalidOperationException("Could not find CurrentTime property");
 

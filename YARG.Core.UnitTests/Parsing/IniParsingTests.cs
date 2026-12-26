@@ -28,7 +28,7 @@ public class IniParsingTests
         collection.Add(ref textContainer, keyOutline, false);
         collection.Add(ref textContainer, youtubeOutline, false);
 
-        var result = YARGIniReader.ReadIniFile(_text, GetIniLookupMap());
+        var result = YARGIniReader.ReadIniFile(_text!, GetIniLookupMap());
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.TryGetValue("[song]", out var modifiers), Is.True);

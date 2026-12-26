@@ -26,7 +26,9 @@ namespace YARG.Core.Game
         public string Name;
 
         [NonSerialized]
+#nullable enable annotations
         public YARGImage? Avatar;
+#nullable disable annotations
 
         public bool IsBot;
 

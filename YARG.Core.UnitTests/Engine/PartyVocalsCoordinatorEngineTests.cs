@@ -2061,13 +2061,15 @@ public sealed class PartyVocalsCoordinatorEngineTests
         // Verify by checking the sub-engines' MutateStateWithInput was never called:
         // their input queue count must be zero.
         var subEnginesField = typeof(PartyVocalsCoordinatorEngine)
-            .GetField("_subEngines", BindingFlags.NonPublic | BindingFlags.Instance);
+            .GetField("_subEngines", BindingFlags.NonPublic | BindingFlags.Instance)
+            ?? throw new InvalidOperationException("Could not find _subEngines");
         var subEngines = (YargFreeVocalsEngine[])subEnginesField.GetValue(engine)!;
 
         foreach (var sub in subEngines)
         {
             var inputQueueField = typeof(BaseEngine<VocalNote, VocalsEngineParameters, VocalsStats>)
-                .GetField("InputQueue", BindingFlags.NonPublic | BindingFlags.Instance);
+                .GetField("InputQueue", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?? throw new InvalidOperationException("Could not find InputQueue");
             var queue = (System.Collections.Generic.Queue<GameInput>)inputQueueField.GetValue(sub)!;
             Assert.AreEqual(0, queue.Count,
                 "Sub-engine input queue must be empty — sub-engines receive no queued input");

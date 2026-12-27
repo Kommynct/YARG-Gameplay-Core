@@ -1056,13 +1056,11 @@ namespace YARG.Core.Engine
 
         protected bool IsSustainBursted(TNoteType note)
         {
-            // Sustain is too short for a burst
-            if (SustainBurstThreshold > note.TickLength)
-            {
-                return CurrentTick >= note.Tick;
-            }
-
-            return CurrentTick >= note.TickEnd - SustainBurstThreshold;
+            // TimeToTick rounds to the nearest tick. A frame just before the scheduled
+            // burst can already have that tick, before a simultaneous band activation.
+            uint burstTick = note.TickEnd - Math.Min(SustainBurstThreshold, note.TickLength);
+            return CurrentTick > burstTick ||
+                (CurrentTick == burstTick && CurrentTime >= SyncTrack.TickToTime(burstTick));
         }
 
         /// <summary>
@@ -1388,6 +1386,13 @@ namespace YARG.Core.Engine
             for (int i = 0; i < ActiveSustains.Count; i++)
             {
                 ref var sustain = ref ActiveSustains[i];
+                // A burst pays through TickEnd, but the hold stays active for hit logic.
+                // A multiplier update before removal must not pay those ticks again.
+                if (sustain.HasFinishedScoring)
+                {
+                    continue;
+                }
+
                 // Don't rebase sustains that haven't started yet
                 if (baseTick < sustain.BaseTick)
                 {

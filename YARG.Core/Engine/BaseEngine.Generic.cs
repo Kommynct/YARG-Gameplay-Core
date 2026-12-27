@@ -70,9 +70,17 @@ namespace YARG.Core.Engine
             _lastPlayableTime = null;
         }
 
-        protected virtual double GetLastJudgementTime(TNoteType note)
+        protected virtual double GetLastJudgementTime(TNoteType note, double latest)
         {
             var window = EngineParameters.HitWindow;
+            // Dynamic hit windows are bounded. Earlier notes still need a sustain
+            // check, but usually cannot extend the last judgement.
+            double maxLate = window.GetBackEnd(window.MaxWindow);
+            double upper = note.Time + maxLate;
+            if (!window.IsDynamic) return upper;
+            if (upper <= latest && window.MinWindow >= 0 && maxLate >= 0)
+                return latest;
+
             return note.Time + window.GetBackEnd(window.CalculateHitWindow(GetAverageNoteDistance(note)));
         }
 
@@ -86,17 +94,14 @@ namespace YARG.Core.Engine
 
             // Find the longest tail independently of note order. A chord child or a
             // previous note can sustain beyond the chart's last note onset.
-            foreach (var parent in Notes)
+            for (int i = Notes.Count - 1; i >= 0; i--)
             {
+                var parent = Notes[i];
+                time = Math.Max(time, GetLastJudgementTime(parent, time));
                 foreach (var note in parent.AllNotes)
                 {
                     time = Math.Max(time, note.TimeEnd);
                 }
-            }
-
-            foreach (var note in Notes)
-            {
-                time = Math.Max(time, GetLastJudgementTime(note));
             }
 
             return time;

@@ -134,6 +134,43 @@ public class RockMeterTests : EngineTester
     }
 
     [Test]
+    public void DynamicCompletionMatchesExhaustiveJudgementScan()
+    {
+        var window = new HitWindowSettings(0.2, 0.04, 1.0, true, 0, 1.0, 1.0, 0.15, 0.25);
+        var (engine, _) = CreateGuitarSetup(0, window, FiveFretGuitarFret.Green);
+        var notes = new List<GuitarNote>();
+        for (int i = 1; i <= 100; i++)
+        {
+            notes.Add(new GuitarNote(FiveFretGuitarFret.Green, GuitarNoteType.Strum, GuitarNoteFlags.None,
+                NoteFlags.None, i * 0.05, 0, (uint) i * 48, 0));
+        }
+        engine.ReplaceChart(new InstrumentDifficulty<GuitarNote>(Instrument.FiveFretGuitar, Difficulty.Hard,
+            notes, new(), new()));
+        double expected = notes.Max(note => note.Time + window.GetBackEnd(
+            window.CalculateHitWindow(engine.GetAverageNoteDistance(note))));
+        Assert.That(engine.LastPlayableTime, Is.EqualTo(expected).Within(1e-9));
+    }
+
+    [Test]
+    public void CompletionRecalculatesAfterSpeedChangeAndChartReplacement()
+    {
+        var (engine, _) = CreateGuitarSetup(FiveFretGuitarFret.Green);
+        Assert.That(engine.LastPlayableTime, Is.EqualTo(CHORD_TIME + 0.05).Within(1e-9));
+        engine.SetSpeed(2);
+        Assert.That(engine.LastPlayableTime, Is.EqualTo(CHORD_TIME + 0.1).Within(1e-9));
+
+        var parent = new GuitarNote(FiveFretGuitarFret.Green, GuitarNoteType.Strum, GuitarNoteFlags.None,
+            NoteFlags.None, 1, 0, 960, 0);
+        parent.AddChildNote(new GuitarNote(FiveFretGuitarFret.Red, GuitarNoteType.Strum, GuitarNoteFlags.None,
+            NoteFlags.None, 1, 4, 960, 3840));
+        var last = new GuitarNote(FiveFretGuitarFret.Green, GuitarNoteType.Strum, GuitarNoteFlags.None,
+            NoteFlags.None, 3, 0, 2880, 0);
+        engine.ReplaceChart(new InstrumentDifficulty<GuitarNote>(Instrument.FiveFretGuitar, Difficulty.Hard,
+            new List<GuitarNote> { parent, last }, new(), new()));
+        Assert.That(engine.LastPlayableTime, Is.EqualTo(5));
+    }
+
+    [Test]
     public void LongSustainOutlastsLastNoteWindow()
     {
         var (engine, _) = CreateSustainSetup();
@@ -207,7 +244,11 @@ public class RockMeterTests : EngineTester
         => CreateGuitarSetup(2, FiveFretGuitarFret.Green);
 
     private static (YargFiveFretGuitarEngine Engine, EngineManager.EngineContainer Container) CreateGuitarSetup(
-        double sustainLength, params FiveFretGuitarFret[] frets)
+        double sustainLength, params FiveFretGuitarFret[] frets) =>
+        CreateGuitarSetup(sustainLength, new HitWindowSettings(0.1, 0.1, 1.0, false, 0, 1.0, 1.0, 0.15, 0.25), frets);
+
+    private static (YargFiveFretGuitarEngine Engine, EngineManager.EngineContainer Container) CreateGuitarSetup(
+        double sustainLength, HitWindowSettings window, params FiveFretGuitarFret[] frets)
     {
         uint tick = sustainLength == 0 ? 480u : 960u;
         var parent = new GuitarNote(frets[0], GuitarNoteType.Strum, GuitarNoteFlags.None,
@@ -223,7 +264,7 @@ public class RockMeterTests : EngineTester
         var syncTrack = new SyncTrack(480);
         syncTrack.Tempos.Add(new TempoChange(120, 0, 0));
         var engineParams = new GuitarEngineParameters(
-            hitWindow: new HitWindowSettings(0.1, 0.1, 1.0, false, 0, 1.0, 1.0, 0.15, 0.25),
+            hitWindow: window,
             maxMultiplier: 4,
             spWhammyBuffer: 0.05,
             sustainDropLeniency: 0.05,

@@ -416,6 +416,45 @@ public class FiveFretTapSyncSustainTests
         Assert.That(engine.Score, Is.EqualTo(175));
     }
 
+    [TestCase(30, 0.0)]
+    [TestCase(60, 0.0005)]
+    [TestCase(144, 0.001)]
+    [TestCase(1000, 0.0)]
+    public void BotScoresSameTickBurstAndMultiplierChangeOnce(int fps, double phase)
+    {
+        // A 3/4-beat sustain starts on note 29 and bursts at note 30.
+        // A render update less than half a tick before that note rounds to
+        // its tick, but the old multiplier still applies until the hit.
+        var sync = new SyncTrack(192);
+        sync.Tempos.Add(new TempoChange(120, 0, 0));
+        var notes = new List<GuitarNote>();
+        for (int i = 0; i < 33; i++)
+        {
+            uint tick = (uint) (1920 + 96 * i);
+            uint length = i % 8 == 4 ? 144u : 0;
+            var flags = length > 0 ? GuitarNoteFlags.ExtendedSustain : GuitarNoteFlags.None;
+            notes.Add(new GuitarNote((FiveFretGuitarFret) (1 + i % 5), GuitarNoteType.Strum,
+                flags, NoteFlags.None, tick / 384.0, length / 384.0, tick, length));
+        }
+
+        Link(notes);
+        var chart = new InstrumentDifficulty<GuitarNote>(Instrument.FiveFretGuitar, Difficulty.Expert,
+            notes, new(), new());
+        var engine = new YargFiveFretGuitarEngine(chart, sync, Parameters(), true);
+        engine.SetSpeed(1);
+        for (int frame = 1; frame <= 14 * fps; frame++)
+        {
+            engine.Update((double) frame / fps - phase);
+        }
+
+        Assert.That(engine.BaseStats.NotesHit, Is.EqualTo(33));
+        // Each next note rebases a half beat (13 points), then the remaining
+        // quarter pays 7. The multipliers on these four hits are 1, 2, 3, 4.
+        Assert.That(engine.BaseStats.SustainScore, Is.EqualTo(200));
+        Assert.That(engine.BaseStats.TotalScore, Is.EqualTo(3950));
+        Assert.That(engine.BaseStats.PendingScore, Is.Zero);
+    }
+
     [Test]
     public void TapNote_AfterBurst_DoesNotDoubleScoreSustain()
     {
